@@ -52,3 +52,23 @@ export function applyCert() {
     return request.post('/common/applyCert', null, { timeout: 180000 })
 }
 
+export function getSubConfig() {
+    return request.get('/common/subConfig')
+}
+
+export function setSubConfig(data) {
+    return request.post('/common/subConfig', data)
+}
+
+export function syncSubRules() {
+    return request.post('/common/subSync', null, { timeout: 60000 })
+}
+
+export function getSubDomains() {
+    return request.get('/common/subDomains')
+}
+
+export function setSubDomains(data) {
+    return request.post('/common/subDomains', data)
+}
+

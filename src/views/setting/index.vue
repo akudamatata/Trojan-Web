@@ -164,6 +164,102 @@
         </el-card>
       </el-tab-pane>
 
+      <!-- 订阅转换 -->
+      <el-tab-pane label="订阅转换" name="subConverter">
+        <el-card class="setting-card">
+          <template #header>
+            <div class="card-title">默认订阅转换规则 (ACL4SSR)</div>
+          </template>
+
+          <el-form label-position="top" class="setting-form">
+            <el-form-item label="默认分流规则模板">
+              <el-select v-model="subConfig.template" placeholder="请选择默认规则模板" style="width: 100%; max-width: 480px">
+                <el-option
+                  v-for="item in subPresets"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <div class="item-tip">所有用户通过“分享 -> Clash链接 / 通用订阅链接 / 导入到 Clash”拉取订阅时默认使用此模板。</div>
+            </el-form-item>
+
+            <div style="display: flex; gap: 36px; flex-wrap: wrap; margin-bottom: 18px;">
+              <el-form-item label="开启 UDP 转发" style="margin-bottom: 0;">
+                <el-switch v-model="subConfig.udp" />
+              </el-form-item>
+              <el-form-item label="跳过证书校验 (skip-cert-verify)" style="margin-bottom: 0;">
+                <el-switch v-model="subConfig.skip_cert_verify" />
+              </el-form-item>
+            </div>
+
+            <el-form-item label="GitHub 规则同步加速前缀 (可选)">
+              <el-input v-model="subConfig.github_proxy" placeholder="例如: https://ghproxy.net/ (海外服务器可留空)" style="max-width: 480px" />
+            </el-form-item>
+
+            <el-form-item>
+              <div class="form-row">
+                <el-button type="primary" @click="handleSaveSubConfig()">保存默认配置</el-button>
+                <el-button type="success" :loading="subSyncLoading" @click="handleSyncSubRules()">同步 GitHub ACL4SSR 规则</el-button>
+              </div>
+              <div class="item-tip" v-if="subConfig.last_sync_time" style="margin-top: 8px;">
+                最近同步时间：{{ subConfig.last_sync_time }}
+                <span v-if="subConfig.last_sync_error" style="color: #f56c6c; margin-left: 8px;">({{ subConfig.last_sync_error }})</span>
+              </div>
+            </el-form-item>
+          </el-form>
+        </el-card>
+
+        <el-card class="setting-card" style="margin-top: 24px">
+          <template #header>
+            <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>订阅多域名节点配置 (共用用户账密)</span>
+              <el-button type="primary" size="small" @click="handleAddSubDomain()">+ 添加其他域名</el-button>
+            </div>
+          </template>
+
+          <div class="item-tip" style="margin-bottom: 16px;">
+            当前主域名：<el-tag size="small">{{ primaryDomainInfo.domain || '未配置' }}:{{ primaryDomainInfo.port || 443 }}</el-tag>
+            （默认自动包含在订阅中）。下方添加的额外域名将使用相同用户账密生成多条线路节点，客户端自动更新订阅时会同步生效。
+          </div>
+
+          <el-table :data="subDomains" border style="width: 100%; margin-bottom: 16px;" empty-text="暂无额外域名，点击右上角添加">
+            <el-table-column label="启用" width="70" align="center">
+              <template #default="scope">
+                <el-switch v-model="scope.row.enabled" />
+              </template>
+            </el-table-column>
+            <el-table-column label="域名 / IP" min-width="180">
+              <template #default="scope">
+                <el-input v-model="scope.row.domain" placeholder="例如: hk.example.com" size="small" />
+              </template>
+            </el-table-column>
+            <el-table-column label="端口 (0=同主端口)" width="140">
+              <template #default="scope">
+                <el-input-number v-model="scope.row.port" :min="0" :max="65535" size="small" style="width: 115px" />
+              </template>
+            </el-table-column>
+            <el-table-column label="节点备注名" min-width="150">
+              <template #default="scope">
+                <el-input v-model="scope.row.remark" placeholder="例如: 香港备用" size="small" />
+              </template>
+            </el-table-column>
+            <el-table-column label="SNI (留空同域名)" min-width="160">
+              <template #default="scope">
+                <el-input v-model="scope.row.sni" placeholder="可选" size="small" />
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="80" align="center">
+              <template #default="scope">
+                <el-button type="danger" link size="small" @click="handleRemoveSubDomain(scope.$index)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+
+          <el-button type="primary" @click="handleSaveSubDomains()">保存域名列表</el-button>
+        </el-card>
+      </el-tab-pane>
+
       <!-- 数据管理 -->
       <el-tab-pane label="备份与恢复" name="backup">
         <el-card class="setting-card">
@@ -316,7 +412,7 @@ import CryptoJS from 'crypto-js'
 import { mapState } from 'vuex'
 import { sleep } from '@/utils/common'
 import { resetPass, check } from '@/api/permission'
-import { setLoginInfo, getClashRules, setClashRules, resetClashRules, getWebPort, setWebPort, getCamouflageDomain, setCamouflageDomain, getCertInfo, applyCert } from '@/api/common'
+import { setLoginInfo, getClashRules, setClashRules, resetClashRules, getWebPort, setWebPort, getCamouflageDomain, setCamouflageDomain, getCertInfo, applyCert, getSubConfig, setSubConfig, syncSubRules, getSubDomains, setSubDomains } from '@/api/common'
 import { getResetDay, updateResetDay, getTotalQuota, setTotalQuota } from '@/api/data'
 
 export default {
@@ -341,6 +437,18 @@ export default {
             applyLog: '',
             webPort: 80,
             rules: '',
+            subConfig: {
+                template: 'acl_noauto',
+                udp: true,
+                skip_cert_verify: false,
+                github_proxy: '',
+                last_sync_time: '',
+                last_sync_error: ''
+            },
+            subPresets: [],
+            subSyncLoading: false,
+            primaryDomainInfo: { domain: '', port: 443 },
+            subDomains: [],
             resetDay: 1,
             serverTotalQuota: -1,
             serverQuotaUnit: 'GB',
@@ -382,6 +490,7 @@ export default {
             await this.getWebPortData()
             await this.getRules()
             await this.getServerTotalQuota()
+            await this.getSubConverterData()
         },
         async getTitle() {
             const result = await check()
@@ -527,6 +636,77 @@ export default {
                     message: this.$t('navbar.changeRulesSuccess'),
                     type: 'success'
                 })
+            } else {
+                ElMessage.error(result.Msg)
+            }
+        },
+        async getSubConverterData() {
+            try {
+                const [cfgRes, domRes] = await Promise.all([getSubConfig(), getSubDomains()])
+                if (cfgRes.Msg === 'success' && cfgRes.Data) {
+                    if (cfgRes.Data.config) {
+                        this.subConfig = cfgRes.Data.config
+                    }
+                    if (cfgRes.Data.presets) {
+                        this.subPresets = cfgRes.Data.presets
+                    }
+                }
+                if (domRes.Msg === 'success' && domRes.Data) {
+                    this.primaryDomainInfo = {
+                        domain: domRes.Data.primary_domain || '',
+                        port: domRes.Data.primary_port || 443
+                    }
+                    this.subDomains = Array.isArray(domRes.Data.domains) ? domRes.Data.domains : []
+                }
+            } catch (e) {
+                console.warn('获取订阅转换配置失败:', e)
+            }
+        },
+        async handleSaveSubConfig() {
+            const result = await setSubConfig(this.subConfig)
+            if (result.Msg === 'success') {
+                if (result.Data) {
+                    this.subConfig = result.Data
+                }
+                ElMessage.success('订阅默认配置已保存')
+            } else {
+                ElMessage.error(result.Msg)
+            }
+        },
+        async handleSyncSubRules() {
+            this.subSyncLoading = true
+            try {
+                const result = await syncSubRules()
+                if (result.Data) {
+                    this.subConfig = result.Data
+                }
+                if (result.Msg === 'success') {
+                    ElMessage.success('ACL4SSR 规则同步成功')
+                } else {
+                    ElMessage.warning(result.Msg)
+                }
+            } finally {
+                this.subSyncLoading = false
+            }
+        },
+        handleAddSubDomain() {
+            this.subDomains.push({
+                domain: '',
+                port: 0,
+                remark: '',
+                sni: '',
+                enabled: true
+            })
+        },
+        handleRemoveSubDomain(index) {
+            this.subDomains.splice(index, 1)
+        },
+        async handleSaveSubDomains() {
+            const validList = this.subDomains.filter(item => item.domain && item.domain.trim() !== '')
+            const result = await setSubDomains(validList)
+            if (result.Msg === 'success') {
+                this.subDomains = Array.isArray(result.Data) ? result.Data : validList
+                ElMessage.success('订阅多域名列表已保存')
             } else {
                 ElMessage.error(result.Msg)
             }
