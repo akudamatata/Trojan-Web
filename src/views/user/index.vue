@@ -116,6 +116,7 @@
                         <el-dropdown-item @click="userItem=scope.row;commonType=5;handleShare()">{{ $t('user.clashShareLink') }}</el-dropdown-item>
                         <el-dropdown-item @click="userItem=scope.row;commonType=6;handleShare()">{{ $t('user.universalShareLink') }}</el-dropdown-item>
                         <el-dropdown-item @click="userItem=scope.row;handleClash()">{{ $t('user.importClash') }}</el-dropdown-item>
+                        <el-dropdown-item @click="userItem=scope.row;handleDownloadYaml()">下载 YAML</el-dropdown-item>
                     </el-dropdown-menu>
                 </template>
             </el-dropdown>
@@ -440,6 +441,30 @@ export default {
             let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
             let url = `${window.location.origin}/trojan/user/subscribe?token=${userInfo}`
             window.location.href = `clash://install-config?url=${url}`
+        },
+        async handleDownloadYaml() {
+            let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
+            let url = `${window.location.origin}/trojan/user/subscribe?token=${encodeURIComponent(userInfo)}&target=clash`
+            let filename = `${this.userItem.Username}.yaml`
+            try {
+                const resp = await fetch(url)
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+                const text = await resp.text()
+                if (!text || text.trim() === 'token is error' || text.trim() === 'token is null') {
+                    throw new Error(text || '订阅内容为空')
+                }
+                const blob = new Blob([text], { type: 'application/x-yaml;charset=utf-8' })
+                const blobUrl = URL.createObjectURL(blob)
+                const a = document.createElement('a')
+                a.href = blobUrl
+                a.download = filename
+                document.body.appendChild(a)
+                a.click()
+                document.body.removeChild(a)
+                URL.revokeObjectURL(blobUrl)
+            } catch (e) {
+                window.open(url, '_blank')
+            }
         },
         handelEditUser() {
             this.userInfo.username = this.userItem.Username
