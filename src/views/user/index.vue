@@ -414,18 +414,25 @@ export default {
         totalSort(a, b) {
             return (a.Download + a.Upload) - (b.Download + b.Upload)
         },
+        buildSubUrl(extraQuery = '') {
+            let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
+            let protocol = `${window.location.hostname}` === '127.0.0.1' ? 'https:' : `${window.location.protocol}`
+            let portStr = String(this.port || '')
+            let hostPart = `${this.domain}`
+            if (portStr && !((protocol === 'https:' && portStr === '443') || (protocol === 'http:' && portStr === '80'))) {
+                hostPart = `${this.domain}:${portStr}`
+            }
+            let base = `${protocol}//${hostPart}/sub?token=${encodeURIComponent(userInfo)}`
+            return extraQuery ? `${base}&${extraQuery}` : base
+        },
         handleShare() {
             if (this.commonType === 4) {
                 let remark = encodeURIComponent(`${this.domain}:${this.port}`)
                 this.shareLink = `trojan://${base64Decode(this.userItem.Password)}@${this.domain}:${this.port}#${remark}`
             } else if (this.commonType === 5) {
-                let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
-                let protocol = `${window.location.hostname}` === '127.0.0.1' ? 'https:': `${window.location.protocol}`
-                this.shareLink = `${protocol}//${this.domain}:${this.port}/trojan/user/subscribe?token=${userInfo}`
+                this.shareLink = this.buildSubUrl()
             } else if (this.commonType === 6) {
-                let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
-                let protocol = `${window.location.hostname}` === '127.0.0.1' ? 'https:': `${window.location.protocol}`
-                this.shareLink = `${protocol}//${this.domain}:${this.port}/trojan/user/subscribe?token=${userInfo}&flag=shadowrocket`
+                this.shareLink = this.buildSubUrl('flag=shadowrocket')
             }
             this.$nextTick(() => {
                 // eslint-disable-next-line
@@ -438,13 +445,11 @@ export default {
             this.qrcodeVisible = true
         },
         handleClash() {
-            let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
-            let url = `${window.location.origin}/trojan/user/subscribe?token=${userInfo}`
-            window.location.href = `clash://install-config?url=${url}`
+            let url = this.buildSubUrl()
+            window.location.href = `clash://install-config?url=${encodeURIComponent(url)}`
         },
         async handleDownloadYaml() {
-            let userInfo = base64Encode(`{"user": "${this.userItem.Username}", "pass": "${base64Decode(this.userItem.Password)}"}`)
-            let url = `${window.location.origin}/trojan/user/subscribe?token=${encodeURIComponent(userInfo)}&target=clash`
+            let url = this.buildSubUrl('target=clash')
             let filename = `${this.userItem.Username}.yaml`
             try {
                 const resp = await fetch(url)
